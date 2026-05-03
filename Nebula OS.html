@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NebulaOS | Google Edition</title>
+    <style>
+        :root {
+            --bg-blur: blur(25px);
+            --glass: rgba(15, 15, 25, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent: #4285F4; /* Google Blue */
+            --text: #ffffff;
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --brightness: 100%;
+        }
+
+        body {
+            margin: 0; height: 100vh; width: 100vw; font-family: 'Inter', sans-serif;
+            overflow: hidden; color: var(--text);
+            background: url('https://images.unsplash.com/photo-1477346611705-65d1883cee1e?q=80&w=2070') no-repeat center center fixed;
+            background-size: cover; filter: brightness(var(--brightness));
+        }
+
+        /* App Backgrounds */
+        #calculator { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        #notes { background: linear-gradient(135deg, #ffffff 0%, #f0f4f8 100%); color: #334155; }
+        #settings { background: linear-gradient(135deg, #1a237e 0%, #0d47a1 100%); }
+        #calendar { background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); color: #2e7d32; }
+        #browser { background: #ffffff; }
+
+        /* Auth UI */
+        .auth-overlay { position: fixed; inset: 0; background: #0b0e14; display: flex; align-items: center; justify-content: center; z-index: 5000; }
+        .auth-card { background: var(--glass); padding: 40px; border-radius: 24px; text-align: center; width: 340px; border: 1px solid var(--glass-border); backdrop-filter: var(--bg-blur); }
+        
+        #os-content { display: none; height: 100%; position: relative; }
+        #dashboard { position: absolute; top: 10%; left: 5%; text-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+
+        #taskbar {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: var(--glass); backdrop-filter: var(--bg-blur);
+            padding: 10px 20px; border-radius: 20px; display: flex; gap: 18px;
+            border: 1px solid var(--glass-border); z-index: 1000;
+        }
+        #taskbar.hidden { transform: translateX(-50%) translateY(120px); opacity: 0; transition: 0.4s ease; }
+        .icon { width: 44px; height: 44px; cursor: pointer; transition: 0.3s; }
+        .icon:hover { transform: scale(1.2) translateY(-10px); }
+
+        /* Window System */
+        .window { position: fixed; inset: 0; display: none; flex-direction: column; z-index: 2000; }
+        .win-header { padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.05); font-weight: 600; }
+        .win-body { flex: 1; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
+        .close-btn { background: #ff4b4b; border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; color: white; }
+
+        /* Google Browser Nav */
+        .google-nav { width: 100%; display: flex; gap: 10px; padding: 12px 20px; background: #f8f9fa; border-bottom: 1px solid #dee2e6; align-items: center; box-sizing: border-box; }
+        #url-input { flex: 1; padding: 10px 20px; border-radius: 25px; border: 1px solid #dfe1e5; outline: none; }
+        .browser-btn { padding: 8px 18px; border-radius: 20px; border: none; cursor: pointer; font-weight: bold; background: #4285f4; color: white; }
+
+        /* Settings box */
+        .settings-box { width: 100%; max-width: 450px; background: rgba(0,0,0,0.2); padding: 30px; border-radius: 20px; }
+        .input-field { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; }
+        .action-btn { padding: 12px; background: #4285f4; color: white; border: none; border-radius: 10px; cursor: pointer; width: 100%; margin-top: 10px; }
+
+        /* Calc & Notes */
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .calc-btn { width: 60px; height: 60px; border-radius: 12px; border: none; background: rgba(255,255,255,0.1); color: white; cursor: pointer; font-size: 1.2rem; }
+        .note-card { background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; width: 100%; max-width: 500px; color: #334155; display: flex; justify-content: space-between; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body>
+
+<div id="setup-screen" class="auth-overlay" style="display:none;">
+    <div class="auth-card">
+        <h2>Setup NebulaOS</h2>
+        <input type="text" id="setup-user" placeholder="Create Username" class="input-field">
+        <input type="password" id="setup-pass" placeholder="Create Password" class="input-field">
+        <button class="action-btn" onclick="saveSetup()">Get Started</button>
+    </div>
+</div>
+
+<div id="login-screen" class="auth-overlay" style="display:none;">
+    <div class="auth-card">
+        <h2 id="login-hi">Locked</h2>
+        <input type="password" id="login-pass" placeholder="Password" class="input-field">
+        <button class="action-btn" onclick="attemptLogin()">Unlock System</button>
+        <p id="login-error" style="color:#ff4b4b;"></p>
+    </div>
+</div>
+
+<div id="os-content">
+    <div id="dashboard">
+        <h1 id="dash-time" style="font-size: 5rem; margin:0;">00:00</h1>
+        <p id="dash-date" style="font-size: 1.5rem;"></p>
+        <h2 id="greet-user">Welcome</h2>
+    </div>
+
+    <div id="taskbar">
+        <img class="icon" src="https://cdn-icons-png.flaticon.com/512/3652/3652191.png" onclick="launch('calendar')">
+        <img class="icon" src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" onclick="launch('browser')">
+        <img class="icon" src="https://cdn-icons-png.flaticon.com/512/2344/2344132.png" onclick="launch('calculator')">
+        <img class="icon" src="https://cdn-icons-png.flaticon.com/512/889/889648.png" onclick="launch('notes')">
+        <img class="icon" src="https://cdn-icons-png.flaticon.com/512/2040/2040504.png" onclick="launch('settings')">
+    </div>
+
+    <!-- GOOGLE BROWSER -->
+    <div id="browser" class="window">
+        <div class="google-nav">
+            <img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" width="24">
+            <input type="text" id="url-input" placeholder="Search Google..." onkeydown="if(event.key==='Enter')browse()">
+            <button class="browser-btn" onclick="browse()">Search</button>
+            <button class="browser-btn" style="background:#5f6368" onclick="openExternal()">Real Browser</button>
+            <button class="close-btn" onclick="exit('browser')">✕</button>
+        </div>
+        <iframe id="browser-frame" src="https://www.google.com/search?igu=1" style="flex:1; border:none; background:white;"></iframe>
+    </div>
+
+    <!-- CALCULATOR -->
+    <div id="calculator" class="window">
+        <div class="win-header"><span>Calculator</span><button class="close-btn" onclick="exit('calculator')">✕</button></div>
+        <div class="win-body">
+            <div style="background:rgba(255,255,255,0.05); padding:25px; border-radius:20px;">
+                <input type="text" id="calc-display" disabled style="width:100%; height:50px; background:transparent; border:none; color:white; text-align:right; font-size:2rem;">
+                <div class="calc-grid">
+                    <button class="calc-btn" onclick="document.getElementById('calc-display').value=''">C</button>
+                    <button class="calc-btn" onclick="calc('/')">÷</button>
+                    <button class="calc-btn" onclick="calc('*')">×</button>
+                    <button class="calc-btn" onclick="calc('-')">-</button>
+                    <button class="calc-btn" onclick="calc(7)">7</button><button class="calc-btn" onclick="calc(8)">8</button><button class="calc-btn" onclick="calc(9)">9</button>
+                    <button class="calc-btn" onclick="calc('+')" style="background:#4285f4">+</button>
+                    <button class="calc-btn" onclick="solve()" style="background:#4285f4">=</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTES -->
+    <div id="notes" class="window">
+        <div class="win-header"><span>Quick Notes</span><button class="close-btn" onclick="exit('notes')">✕</button></div>
+        <div class="win-body">
+            <input type="text" id="note-in" placeholder="Type and press Enter..." class="input-field" style="max-width:500px;" onkeydown="if(event.key==='Enter')addNote()">
+            <div id="notes-list" style="width:100%; max-width:500px; margin-top:20px;"></div>
+        </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settings" class="window">
+        <div class="win-header"><span>OS Settings</span><button class="close-btn" onclick="exit('settings')">✕</button></div>
+        <div class="win-body">
+            <div class="settings-box">
+                <h3>Account Management</h3>
+                <input type="text" id="chg-user" placeholder="Change Username" class="input-field">
+                <button class="action-btn" onclick="updateCreds('user')">Update Name</button>
+                <input type="password" id="chg-pass" placeholder="Change Password" class="input-field">
+                <button class="action-btn" onclick="updateCreds('pass')">Update Password</button>
+                <hr style="opacity:0.1; margin:25px 0;">
+                <h3>System</h3>
+                <label>Brightness</label>
+                <input type="range" min="30" max="150" value="100" oninput="setBrightness(this.value)" style="width:100%; accent-color:#4285f4;">
+            </div>
+        </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="calendar" class="window">
+        <div class="win-header"><span>Calendar</span><button class="close-btn" onclick="exit('calendar')">✕</button></div>
+        <div class="win-body">
+            <h2 id="cal-month-title"></h2>
+            <div id="cal-grid" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:10px; width:100%; max-width:400px; background:rgba(255,255,255,0.4); padding:20px; border-radius:20px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.onload = () => {
+        if(!localStorage.getItem('nebula_user')) {
+            document.getElementById('setup-screen').style.display = 'flex';
+        } else {
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('login-hi').innerText = "Hi, " + localStorage.getItem('nebula_user');
+        }
+        startTime();
+        renderNotes();
+    };
+
+    function saveSetup() {
+        const u = document.getElementById('setup-user').value;
+        const p = document.getElementById('setup-pass').value;
+        if(u && p) { localStorage.setItem('nebula_user', u); localStorage.setItem('nebula_pass', p); location.reload(); }
+    }
+
+    function attemptLogin() {
+        if(document.getElementById('login-pass').value === localStorage.getItem('nebula_pass')) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('os-content').style.display = 'block';
+            document.getElementById('greet-user').innerText = `Welcome back, ${localStorage.getItem('nebula_user')}`;
+        } else { document.getElementById('login-error').innerText = "Wrong Password"; }
+    }
+
+    function launch(id) {
+        document.getElementById(id).style.display = 'flex';
+        document.getElementById('taskbar').classList.add('hidden');
+        if(id === 'calendar') renderCalendar();
+    }
+
+    function exit(id) {
+        document.getElementById(id).style.display = 'none';
+        document.getElementById('taskbar').classList.remove('hidden');
+    }
+
+    function startTime() {
+        const now = new Date();
+        document.getElementById('dash-time').innerText = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        document.getElementById('dash-date').innerText = now.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric'});
+        setTimeout(startTime, 1000);
+    }
+
+    // Apps
+    function calc(v) { document.getElementById('calc-display').value += v; }
+    function solve() { try { document.getElementById('calc-display').value = eval(document.getElementById('calc-display').value); } catch { document.getElementById('calc-display').value = "Err"; } }
+
+    let notes = JSON.parse(localStorage.getItem('nebula_notes')) || [];
+    function addNote() {
+        const inp = document.getElementById('note-in');
+        if(inp.value) { notes.push(inp.value); localStorage.setItem('nebula_notes', JSON.stringify(notes)); inp.value = ''; renderNotes(); }
+    }
+    function delNote(i) { notes.splice(i, 1); localStorage.setItem('nebula_notes', JSON.stringify(notes)); renderNotes(); }
+    function renderNotes() {
+        document.getElementById('notes-list').innerHTML = notes.map((n, i) => `
+            <div class="note-card"><span>${n}</span><span style="color:red; cursor:pointer" onclick="delNote(${i})">✕</span></div>
+        `).join('');
+    }
+
+    // Google Browser Fix
+    function browse() {
+        let val = document.getElementById('url-input').value;
+        let finalUrl = "";
+        // Using 'igu=1' parameter to allow framing for Google Search
+        if(!val.includes('.')) {
+            finalUrl = "https://www.google.com/search?q=" + encodeURIComponent(val) + "&igu=1";
+        } else {
+            finalUrl = val.startsWith('http') ? val : "https://" + val;
+        }
+        document.getElementById('browser-frame').src = finalUrl;
+    }
+
+    function openExternal() {
+        let val = document.getElementById('url-input').value;
+        if(val) window.open(val.includes('.') ? (val.startsWith('http') ? val : "https://" + val) : "https://www.google.com/search?q=" + val, '_blank');
+        else window.open('https://www.google.com', '_blank');
+    }
+
+    function setBrightness(v) { document.body.style.filter = `brightness(${v}%)`; }
+
+    function updateCreds(type) {
+        if(type === 'user') {
+            localStorage.setItem('nebula_user', document.getElementById('chg-user').value);
+            location.reload();
+        } else {
+            localStorage.setItem('nebula_pass', document.getElementById('chg-pass').value);
+            alert("Security Code Changed");
+        }
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('cal-grid');
+        grid.innerHTML = '';
+        document.getElementById('cal-month-title').innerText = viewDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+        const days = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
+        for(let d=1; d<=days; d++) grid.innerHTML += `<div style="padding:10px; text-align:center;">${d}</div>`;
+    }
+</script>
+</body>
+</html>
